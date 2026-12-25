@@ -5,41 +5,336 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>LibraSlot</title>
   <style>
-    body { font-family: sans-serif; max-width: 600px; margin: 30px auto; padding: 0 16px; }
-    input, select, button { padding: 8px; margin: 4px 0; }
-    #seats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 16px; }
-    .seat { padding: 20px 8px; border: none; border-radius: 8px; color: white; }
-    .free { background: #2e7d32; cursor: pointer; }
-    .booked { background: #c62828; cursor: not-allowed; }
+    :root {
+      --yellow: #fde68a;
+      --yellow-bright: #facc15;
+      --ink: #111111;
+      --off-white: #fafaf7;
+      --muted: #b8b7af;
+      --surface: rgba(28, 28, 27, 0.78);
+      --surface-strong: #242423;
+      --border: rgba(253, 230, 138, 0.18);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      overflow-x: hidden;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--off-white);
+      color-scheme: dark;
+      line-height: 1.5;
+      background: #111111;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: -3;
+      background:
+        linear-gradient(rgba(17, 17, 17, 0.94), rgba(17, 17, 17, 0.82)),
+        url("library.jpg") center / cover no-repeat;
+    }
+
+    body::after {
+      content: "";
+      position: fixed;
+      inset: -20%;
+      z-index: -2;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at 18% 20%, rgba(253, 230, 138, 0.16), transparent 18rem),
+        radial-gradient(circle at 82% 72%, rgba(250, 204, 21, 0.11), transparent 22rem),
+        linear-gradient(rgba(253, 230, 138, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(253, 230, 138, 0.035) 1px, transparent 1px);
+      background-size: auto, auto, 42px 42px, 42px 42px;
+      animation: ambientFloat 18s ease-in-out infinite alternate;
+    }
+
+    @keyframes ambientFloat {
+      from { transform: translate3d(-1%, -1%, 0) scale(1); }
+      to { transform: translate3d(1.5%, 1%, 0) scale(1.04); }
+    }
+
+    header {
+      position: relative;
+      overflow: hidden;
+      min-height: 220px;
+      display: grid;
+      place-items: center;
+      padding: 48px 20px 84px;
+      text-align: center;
+      color: var(--ink);
+      background: linear-gradient(135deg, #fff1ac 0%, var(--yellow) 48%, #f5cb56 100%);
+    }
+
+    header::after {
+      content: "";
+      position: absolute;
+      width: 380px;
+      height: 380px;
+      right: -180px;
+      bottom: -290px;
+      border: 2px solid rgba(17, 17, 17, 0.12);
+      border-radius: 50%;
+      box-shadow: 0 0 0 42px rgba(17, 17, 17, 0.035), 0 0 0 84px rgba(17, 17, 17, 0.025);
+    }
+
+    header h1 {
+      position: relative;
+      z-index: 1;
+      font-size: clamp(2.5rem, 8vw, 4.75rem);
+      line-height: 1;
+      letter-spacing: -0.055em;
+    }
+
+    header p {
+      position: relative;
+      z-index: 1;
+      max-width: 560px;
+      margin-top: 14px;
+      font-size: clamp(1rem, 2vw, 1.2rem);
+      font-weight: 650;
+    }
+
+    main {
+      width: min(960px, calc(100% - 32px));
+      margin: -48px auto 48px;
+    }
+
+    .card {
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 24px;
+      background: var(--surface);
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.38);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+
+    h2 {
+      margin-bottom: 16px;
+      color: var(--yellow);
+      font-size: 1.2rem;
+      letter-spacing: -0.02em;
+    }
+
+    .auth {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .auth .card {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    input, select {
+      width: 100%;
+      min-height: 48px;
+      padding: 12px 14px;
+      border: 1px solid rgba(250, 250, 247, 0.16);
+      border-radius: 12px;
+      font: inherit;
+      background: rgba(10, 10, 10, 0.62);
+      color: var(--off-white);
+      transition: border-color 180ms ease, background 180ms ease, box-shadow 180ms ease;
+    }
+
+    input::placeholder { color: #9a9a94; }
+    input:focus, select:focus { outline: none; border-color: var(--yellow); box-shadow: 0 0 0 3px rgba(253, 230, 138, 0.16); }
+
+    button {
+      min-height: 46px;
+      padding: 11px 18px;
+      border: 1px solid transparent;
+      border-radius: 12px;
+      background: var(--yellow);
+      color: var(--ink);
+      font: inherit;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 180ms ease, background 180ms ease, box-shadow 180ms ease;
+    }
+
+    button:hover:not(:disabled) {
+      transform: translateY(-2px);
+      background: #fff1aa;
+      box-shadow: 0 8px 22px rgba(253, 230, 138, 0.16);
+    }
+
+    button:active:not(:disabled) { transform: translateY(0); }
+    button:focus-visible { outline: 3px solid var(--off-white); outline-offset: 3px; }
+
+    .filters {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .filters label {
+      display: grid;
+      gap: 7px;
+      min-width: 0;
+      font-weight: 750;
+    }
+
+    .legend {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 18px 0 12px;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .dot {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      margin-right: 5px;
+    }
+
+    .dot + span { margin-right: 12px; }
+
+    #seats {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+      gap: 12px;
+    }
+
+    .seat {
+      min-height: 68px;
+      padding: 16px 8px;
+      letter-spacing: 0.01em;
+    }
+
+    .free { background: var(--yellow); color: var(--ink); }
+    .booked { background: #3f3f3d; color: #aaa9a2; cursor: not-allowed; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.04); }
+
+    #myBookings { list-style: none; }
+
+    #myBookings li {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      padding: 14px 0;
+      border-bottom: 1px solid rgba(250, 250, 247, 0.1);
+    }
+
+    #myBookings li:last-child { border-bottom: 0; }
+
+    #myBookings button {
+      flex: 0 0 auto;
+      min-height: 38px;
+      padding: 7px 14px;
+      background: transparent;
+      border-color: var(--yellow);
+      color: var(--yellow);
+    }
+
+    #myBookings button:hover { background: var(--yellow); color: var(--ink); }
+    #myBookings:empty::after { content: "No bookings yet."; color: var(--muted); }
+
+    #message:not(:empty) {
+      border: 1px solid rgba(253, 230, 138, 0.55);
+      border-radius: 14px;
+      padding: 12px 16px;
+      margin-bottom: 16px;
+      background: rgba(253, 230, 138, 0.12);
+      color: var(--off-white);
+      text-align: center;
+      font-weight: 700;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+      backdrop-filter: blur(10px);
+    }
+
+    #logout {
+      float: right;
+      min-height: 40px;
+      background: rgba(17, 17, 17, 0.72);
+      border: 1px solid var(--yellow);
+      color: var(--yellow);
+    }
+
+    #booking > .card { margin-bottom: 16px; }
     [hidden] { display: none !important; }
+
+    @media (max-width: 640px) {
+      header { min-height: 190px; padding-bottom: 68px; }
+      main { width: min(100% - 20px, 960px); margin-top: -40px; }
+      .auth { grid-template-columns: 1fr; }
+      .card { padding: 20px; border-radius: 16px; }
+      .filters { grid-template-columns: 1fr; }
+      #seats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      #logout { float: none; width: 100%; margin-bottom: 16px; }
+      #myBookings li { align-items: flex-start; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        scroll-behavior: auto !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
   </style>
 </head>
 <body>
-  <h1>LibraSlot</h1>
+  <header>
+    <h1>LibraSlot</h1>
+    <p>Reserve your library or lab seat before you get there</p>
+  </header>
 
-  <form id="loginForm">
-    <input type="email" id="email" placeholder="Email" required>
-    <input type="password" id="password" placeholder="Password" required>
-    <button type="submit">Log in</button>
-  </form>
+  <main>
+    <p id="message" role="status"></p>
 
-  <form id="signupForm">
-    <h2>New here? Sign up</h2>
-    <input type="text" id="signupName" placeholder="Name" required>
-    <input type="email" id="signupEmail" placeholder="Email" required>
-    <input type="password" id="signupPassword" placeholder="Password (min 8)" minlength="8" required>
-    <button type="submit">Sign up</button>
-  </form>
+    <div class="auth">
+      <form id="loginForm" class="card">
+        <h2>Log in</h2>
+        <input type="email" id="email" placeholder="Email" required>
+        <input type="password" id="password" placeholder="Password" required>
+        <button type="submit">Log in</button>
+      </form>
 
-  <section id="booking" hidden>
-    <label>Date <input type="date" id="date"></label>
-    <label>Time <select id="hour"></select></label>
-    <div id="seats"></div>
-    <h2>My Bookings</h2>
-    <ul id="myBookings"></ul>
-  </section>
+      <form id="signupForm" class="card">
+        <h2>New here? Sign up</h2>
+        <input type="text" id="signupName" placeholder="Name" required>
+        <input type="email" id="signupEmail" placeholder="Email" required>
+        <input type="password" id="signupPassword" placeholder="Password (min 8)" minlength="8" required>
+        <button type="submit">Sign up</button>
+      </form>
+    </div>
 
-  <p id="message"></p>
+    <section id="booking" hidden>
+      <div class="card">
+        <button id="logout" type="button">Log out</button>
+        <h2>Pick a seat</h2>
+        <div class="filters">
+          <label>Date <input type="date" id="date"></label>
+          <label>Time <select id="hour"></select></label>
+        </div>
+        <p class="legend">
+          <i class="dot" style="background:#fde68a"></i><span>Free</span>
+          <i class="dot" style="background:#38383c"></i><span>Booked</span>
+        </p>
+        <div id="seats"></div>
+      </div>
+
+      <div class="card">
+        <h2>My Bookings</h2>
+        <ul id="myBookings"></ul>
+      </div>
+    </section>
+  </main>
 
   <script>
     // Shortcut to get an element by its id
@@ -167,9 +462,12 @@
       });
       const data = await res.json();
       $('message').textContent = res.ok ? 'Seat booked!' : data.error;
-      loadSeats(); // redraw so the seat turns red
+      loadSeats(); // redraw so the seat status updates
       loadMyBookings();
     }
+
+    // Log out: reloading the page forgets the token
+    $('logout').addEventListener('click', () => location.reload());
 
     $('date').addEventListener('change', loadSeats);
     $('hour').addEventListener('change', loadSeats);
