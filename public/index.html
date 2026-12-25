@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LibraSlot</title>
+  <style>
+    body { font-family: sans-serif; max-width: 600px; margin: 30px auto; padding: 0 16px; }
+    input, select, button { padding: 8px; margin: 4px 0; }
+    #seats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 16px; }
+    .seat { padding: 20px 8px; border: none; border-radius: 8px; color: white; }
+    .free { background: #2e7d32; cursor: pointer; }
+    .booked { background: #c62828; cursor: not-allowed; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <h1>LibraSlot</h1>
+
+  <form id="loginForm">
+    <input type="email" id="email" placeholder="Email" required>
+    <input type="password" id="password" placeholder="Password" required>
+    <button type="submit">Log in</button>
+  </form>
+
+  <form id="signupForm">
+    <h2>New here? Sign up</h2>
+    <input type="text" id="signupName" placeholder="Name" required>
+    <input type="email" id="signupEmail" placeholder="Email" required>
+    <input type="password" id="signupPassword" placeholder="Password (min 8)" minlength="8" required>
+    <button type="submit">Sign up</button>
+  </form>
+
+  <section id="booking" hidden>
+    <label>Date <input type="date" id="date"></label>
+    <label>Time <select id="hour"></select></label>
+    <div id="seats"></div>
+    <h2>My Bookings</h2>
+    <ul id="myBookings"></ul>
+  </section>
+
+  <p id="message"></p>
+
+  <script>
+    // Shortcut to get an element by its id
+    const $ = (id) => document.getElementById(id);
+    let token = '';
+
+    // Fill the time dropdown: 9:00 to 17:00
+    for (let h = 9; h <= 17; h++) {
+      $('hour').add(new Option(h + ':00', h));
+    }
+
+    // Start with today's date
+    const now = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    $('date').value = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+    $('date').min = $('date').value;
+
+    // Log in and save the token
+    $('loginForm').addEventListener('submit', async (event) => {
+      event.preventDefault(); // stop the page from reloading
+      const res = await fetch('/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: $('email').value, password: $('password').value }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        $('message').textContent = data.error;
+        return;
+      }
+      token = data.token;
+      $('loginForm').hidden = true;
+      $('signupForm').hidden = true;
+      $('booking').hidden = false;
+      $('message').textContent = '';
+      loadSeats();
+      loadMyBookings();
+    });
+
+    // Create a new account
+    $('signupForm').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const res = await fetch('/signup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: $('signupName').value,
+          email: $('signupEmail').value,
+          password: $('signupPassword').value,
+        }),
+      });
+      const data = await res.json();
+      $('message').textContent = res.ok ? 'Account created. Now log in.' : data.error;
+      if (res.ok) $('signupForm').reset();
+    });
+
+    // Show only the logged-in user's bookings
+    async function loadMyBookings() {
+      const res = await fetch('/my-bookings', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const bookings = await res.json();
+      if (!res.ok) {
+        $('message').textContent = bookings.error;
+        return;
+      }
+      $('myBookings').innerHTML = '';
+      for (const b of bookings) {
+        const item = document.createElement('li');
+        item.textContent = `${b.room} ${b.label}, ${b.booking_date} at ${b.start_hour}:00 `;
+        const button = document.createElement('button');
+        button.textContent = 'Cancel';
+        button.addEventListener('click', () => cancelBooking(b.id));
+        item.appendChild(button);
+        $('myBookings').appendChild(item);
+      }
+    }
+
+    // Cancel one booking, then redraw both lists
+    async function cancelBooking(id) {
+      const res = await fetch(`/bookings/${id}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json();
+      $('message').textContent = res.ok ? data.message : data.error;
+      loadSeats();
+      loadMyBookings();
+    }
+
+    // Ask the server which seats are free, then draw them
+    async function loadSeats() {
+      $('seats').innerHTML = '';
+      if (!$('date').value) return;
+      const res = await fetch(`/availability?date=${$('date').value}&hour=${$('hour').value}`);
+      const seats = await res.json();
+      if (!res.ok) {
+        $('message').textContent = seats.error;
+        return;
+      }
+      $('seats').innerHTML = '';
+      for (const seat of seats) {
+        const button = document.createElement('button');
+        button.textContent = `${seat.room} ${seat.label}`;
+        button.className = 'seat ' + (seat.is_free ? 'free' : 'booked');
+        button.disabled = !seat.is_free;
+        button.addEventListener('click', () => bookSeat(seat.id));
+        $('seats').appendChild(button);
+      }
+    }
+
+    // Book the clicked seat
+    async function bookSeat(seatId) {
+      const res = await fetch('/bookings', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          seat_id: seatId,
+          booking_date: $('date').value,
+          start_hour: Number($('hour').value),
+        }),
+      });
+      const data = await res.json();
+      $('message').textContent = res.ok ? 'Seat booked!' : data.error;
+      loadSeats(); // redraw so the seat turns red
+      loadMyBookings();
+    }
+
+    $('date').addEventListener('change', loadSeats);
+    $('hour').addEventListener('change', loadSeats);
+  </script>
+</body>
+</html>
